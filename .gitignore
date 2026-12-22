@@ -1,0 +1,10 @@
+# private notes, first versions, raw scripts, the packed files
+/local/
+# too big for git: tools/web.py packs them for the web, the download is on the releases page
+/site/data/*
+!/site/data/meta.js
+.vercel/
+.wrangler/
+.DS_Store
+.env*
+__pycache__/

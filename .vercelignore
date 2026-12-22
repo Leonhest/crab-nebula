@@ -1,0 +1,8 @@
+/local
+/build
+/tests
+/tools
+/worker
+/pictures
+/site/data/*
+!/site/data/meta.js

@@ -1,0 +1,7 @@
+# hands out the packed data files (tools/web.py makes them)
+name = "crab-nebula"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[assets]
+directory = "../local/web"

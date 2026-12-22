@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Crab Nebula in 3D</title>
+<meta name="description" content="Fly through the Crab Nebula: 19 million clouds of gas, placed in 3D by measurements from Hubble and the CFHT telescope.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Crab Nebula in 3D">
+<meta property="og:description" content="Fly through the Crab Nebula: 19 million clouds of gas, placed in 3D by measurements from Hubble and the CFHT telescope.">
+<meta property="og:url" content="https://space.leonhesthaug.com/">
+<meta property="og:image" content="https://space.leonhesthaug.com/crab.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<style>
+  :root { color-scheme: dark; --ink: #e9ecef; --dim: #a3abb4; --line: rgba(255,255,255,.18); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  header { position: fixed; left: 24px; top: 20px; max-width: 320px; pointer-events: none; text-shadow: 0 0 6px #000, 0 0 14px #000; transition: opacity .4s; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  header p { margin: 0; color: #c9d0d6; } #load { color: #8fd9cf; margin-bottom: 4px; }
+  button { font: inherit; color: var(--ink); background: rgba(10,12,15,.74); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,.45); }
+  button:focus-visible, a:focus-visible { outline: 2px solid #8fd9cf; outline-offset: 2px; }
+  button[aria-pressed=true] { background: #e9ecef; color: #0b0d10; border-color: #e9ecef; }
+  #menu, #what { position: fixed; bottom: 24px; transition: opacity .4s; }
+  #menu { left: 24px; }
+  #what { right: 24px; width: 40px; height: 40px; padding: 0; border-radius: 50%; font: italic 600 19px/1 Georgia, "Times New Roman", serif; }
+  #menu[aria-expanded=true], #what[aria-expanded=true] { border-color: rgba(255,255,255,.6); }
+  #panel { position: fixed; left: 24px; bottom: 76px; width: 208px; max-height: calc(100vh - 100px); overflow: auto; background: rgba(8,10,13,.93); border: 1px solid var(--line); border-radius: 8px; padding: 8px; transition: opacity .4s; }
+  #panel button, #panel a { display: block; width: 100%; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; min-height: 38px; padding: 7px 12px; }
+  #panel a { color: var(--ink); text-decoration: none; } #panel small { color: var(--dim); font-size: 13px; white-space: nowrap; }
+  #panel button:hover, #panel a:hover { background: rgba(255,255,255,.09); }
+  #panel button[aria-pressed=true] { background: #e9ecef; color: #0b0d10; }
+  #panel hr { border: 0; border-top: 1px solid var(--line); margin: 8px 4px; }
+  #hint { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); max-width: calc(100vw - 260px); text-align: center; color: #dfe4e8; text-shadow: 0 0 6px #000, 0 0 14px #000; pointer-events: none; opacity: 0; transition: opacity .6s; }
+  #hint.on { opacity: 1; }
+  #bar { position: fixed; right: 24px; top: 24px; text-align: right; color: #c9d0d6; pointer-events: none; text-shadow: 0 0 6px #000; transition: opacity .4s; }
+  #bar i { display: block; height: 6px; border: 1px solid #c9d0d6; border-top: 0; margin: 0 0 4px auto; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--dim); pointer-events: none; }
+  #real { position: fixed; right: 24px; bottom: 76px; width: min(440px, calc(100vw - 48px)); max-height: calc(100vh - 100px); overflow: auto; overscroll-behavior: contain; background: #080a0d; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; color: #c9d0d6; }
+  #real h2 { font-size: 18px; margin: 0 0 6px; color: var(--ink); } #real h3 { font-size: 15px; margin: 20px 0 4px; color: var(--ink); } #real p { margin: 0 0 8px; }
+  #real dl { margin: 0; } #real dt { color: var(--ink); margin-top: 8px; } #real dd { margin: 0; } #real ul { margin: 0; padding-left: 18px; } #real li { margin: 0 0 6px; }
+  #real a { color: #8fd9cf; text-underline-offset: 3px; line-height: 1.8; } #real p:last-child { margin: 0; }
+  body.bare header, body.bare #bar, body.bare #menu, body.bare #what { opacity: 0; pointer-events: none; }
+  body.bare.idle canvas { cursor: none; }
+  @media (max-width: 640px) { header { left: 16px; right: 16px; top: 12px; } #menu, #panel { left: 16px; } #what, #real { right: 16px; } #menu, #what { bottom: 16px; } #panel, #real { bottom: 68px; } #bar { display: none; } #hint { bottom: 76px; max-width: calc(100vw - 32px); width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="3D view of the Crab Nebula"></canvas>
+<header><h1>The Crab Nebula</h1><p id="load" role="status" hidden></p><p id="info">Painted like Hubble's famous photo: orange and blue are oxygen, green is sulphur, and the blue in the middle is the glow.</p></header>
+<div id="bar"><i id="barline"></i><span id="bartext">1 light year</span></div>
+<div id="msg">Loading…</div>
+<div id="hint" role="status"></div>
+<button id="menu" aria-expanded="false" aria-controls="panel">Menu</button>
+<div id="panel" hidden>
+  <button data-view="earth">From Earth</button>
+  <button id="spin" aria-pressed="false">Turn slowly</button>
+  <button id="fly">Fly</button>
+  <hr>
+  <button data-look="hubble" aria-pressed="true">Hubble colours</button>
+  <button data-look="gas" aria-pressed="false">Nebula filter</button>
+  <button data-look="camera" aria-pressed="false">Plain camera</button>
+  <button data-look="eye" aria-pressed="false">Your eye</button>
+  <hr>
+  <a href="https://github.com/Leonhest/crab-nebula/releases/latest/download/crab-nebula-3d.zip">Download the model <small>371 MB</small></a>
+  <button id="bare">Hide everything</button>
+</div>
+<button id="what" aria-expanded="false" aria-controls="real" aria-label="How this model was made" title="How this model was made">i</button>
+<section id="real" hidden>
+  <h2>How this model was made</h2>
+  <p>The gas is placed by telescope measurements. No artist drew it. The model is 19.1 million small clouds of glowing gas, calculated from more than 20 GB of public observations.</p>
+  <h3>The data</h3>
+  <dl>
+    <dt>Hubble, 2024</dt><dd>19 hours of exposure with the WFC3 camera, February to April 2024 (programme 17500). Separate pictures in the light of oxygen, sulphur and the pale glow. One pixel is 0.0013 light years.</dd>
+    <dt>Hubble, 1999 and 2000</dt><dd>The same gas 24 years earlier (programme 8222), used to measure how far it has moved. The photo made from these pictures also fills two small gaps.</dd>
+    <dt>CFHT telescope, Hawaii, 2020 and 2022</dt><dd>4.6 hours with the SITELLE instrument (programmes 20BC02 and 22BQ15). It splits the light into its wavelengths at every 0.32 arcseconds, about four million points across the nebula and the sky around it.</dd>
+    <dt>Gaia, third data release</dt><dd>Positions, distances and colours of the stars.</dd>
+  </dl>
+  <h3>How depth is measured</h3>
+  <p>A star exploded here in the year 1054, and the gas has flown straight outwards since. So speed multiplied by time gives distance.</p>
+  <p>The speed towards or away from us comes from the Doppler shift in the CFHT data. The time comes from Hubble: between 2000 and 2024 the gas visibly moved, and traced back, that motion starts around the year 1116. That is later than the explosion because the gas has picked up speed on the way.</p>
+  <p>Hubble gives width, height and fine detail. A calculation then divides the light at each point in Hubble's pictures between the speeds measured there, so that the model agrees with both telescopes.</p>
+  <h3>How it was checked</h3>
+  <ul>
+    <li>Against the 3D map astronomers published in 2021, made by another team from another observation: 91% of their gas has ours within 0.1 light years. With our depth turned back to front, only 16% does.</li>
+    <li>Against the speeds: in a typical spot, 93% of the oxygen light and 87% of the sulphur light lies at the depth its measured speed gives.</li>
+    <li>The zero point of the speeds was set with light from Earth's own night sky, where the wavelengths are known exactly.</li>
+  </ul>
+  <h3>What is not measured</h3>
+  <ul>
+    <li>The distance, 6,500 light years, is uncertain by about 15%. Width and height grow or shrink with it. Depth does not.</li>
+    <li>The blue glow in the middle matches Hubble as seen from Earth. How it is spread in depth is a reconstruction, filling the space the gas leaves open.</li>
+    <li>Depth detail finer than about 0.05 light years is filled in.</li>
+    <li>The amount of dust is estimated from how much it darkens the glow behind it, and is uncertain by about a third.</li>
+    <li>About 4% of the gas light had no clear speed and is left out.</li>
+    <li>The faint chimney on top lies outside Hubble's pictures. It comes from CFHT alone, so it is blurrier.</li>
+    <li>Everything is shown far brighter than your eyes would see it. Hubble colours are chosen by people, to tell the gases apart. The other looks use the calculated colours of the light.</li>
+  </ul>
+  <h3>Sources</h3>
+  <p><a href="https://arxiv.org/abs/2512.11103" target="_blank" rel="noopener">Blair et al. 2026, the Hubble pictures from 2024</a><br><a href="https://arxiv.org/abs/2101.02709" target="_blank" rel="noopener">Martin, Milisavljevic and Drissen 2021, the published 3D map</a><br><a href="https://arxiv.org/abs/2606.26231" target="_blank" rel="noopener">3D study of the nebula and its chimney, 2026</a><br><a href="https://mast.stsci.edu/" target="_blank" rel="noopener">Hubble data: MAST archive</a><br><a href="https://www.cadc-ccda.hia-iha.nrc-cnrc.gc.ca/en/cfht/" target="_blank" rel="noopener">CFHT data: Canadian Astronomy Data Centre</a><br><a href="https://gea.esac.esa.int/archive/" target="_blank" rel="noopener">Star data: ESA/Gaia/DPAC</a><br><a href="https://esahubble.org/images/heic0515a/" target="_blank" rel="noopener">Hubble photo from 2005: NASA, ESA, J. Hester and A. Loll</a><br><a href="https://github.com/Leonhest/crab-nebula" target="_blank" rel="noopener">All code, and the model to download: GitHub</a></p>
+</section>
+<script src="data/meta.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id), cv = $("c"), M = window.CRAB, C = M.col, D = 6523, fail = t => { $("msg").textContent = t; };
+  const gl = cv.getContext("webgl2", { antialias: false, alpha: false, depth: false, powerPreference: "high-performance", preserveDrawingBuffer: !!window.CRAB_TEST });
+  if (!gl || !(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"))) return fail("This browser can't show the 3D view.");
+  let p3 = false; try { if (matchMedia("(color-gamut: p3)").matches && "drawingBufferColorSpace" in gl) { gl.drawingBufferColorSpace = "display-p3"; p3 = gl.drawingBufferColorSpace === "display-p3"; } } catch (e) {}
+
+  function prog(v, f) {
+    const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => {
+      const o = gl.createShader(t); gl.shaderSource(o, "#version 300 es\nprecision highp float;precision highp int;precision highp sampler3D;\n" + s); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o);
+    });
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
+    return { p, u };
+  }
+  const HBs = M.HB.toFixed(4), full = "out vec2 uv; void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); uv = p; gl_Position = vec4(p*2.-1.,0.,1.); }";
+  // how much dust lies between a point and the camera
+  const dust = `uniform sampler3D vol; uniform float dm, vx; uniform int dsteps;
+    float tau(vec3 a, vec3 b, float j){
+      vec3 d = b - a; float L = length(d); d /= L; vec3 iv = 1. / (d + vec3(equal(d, vec3(0.)))*1e-6), t0 = (-${HBs} - a)*iv, t1 = (${HBs} - a)*iv, lo = min(t0,t1), hi = max(t0,t1);
+      float s = max(max(max(lo.x,lo.y),lo.z), 0.), e = min(min(min(hi.x,hi.y),hi.z), L); if (e <= s) return 0.;
+      float n = float(dsteps), ds = (e - s)/n, sum = 0.; for (int i = 0; i < dsteps; i++) { float r = textureLod(vol, (a + d*(s + (float(i)+j)*ds))/${(2 * M.HB).toFixed(4)} + .5, 0.).g; sum += r*r; }
+      return sum * dm * ds / vx; }
+    const vec3 red = vec3(.88, 1., 1.27);`;
+  const pts = prog(`layout(location=0) in uvec4 a; layout(location=1) in vec4 b;
+    uniform mat3 R; uniform sampler2D oi; uniform vec3 T, lo, cam, cO, cR, cS, cN; uniform float dist, foc, asp, H, gain, smin, thin; uniform vec3 wt; ${dust} out vec3 col; flat out float k;
+    float un(float t){ return t < .001 ? 0. : ${M.F0.toExponential()} * 1e20 * pow(10., (t*255. - 1.)/254.*${M.FR.toFixed(3)}); }
+    void main(){
+      vec3 w = lo + vec3(a.xyz)*${(M.BL / 65535).toExponential(8)}, q = R*(w - T); float d = dist - q.z; col = vec3(0.); k = 1.; gl_PointSize = 1.;
+      if (d < .02) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      gl_Position = vec4(q.x*foc/asp, q.y*foc, 0., d); if (max(abs(gl_Position.x), abs(gl_Position.y)) > d*1.15) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      vec3 e = vec3(un(b.x), un(b.y), un(b.z)); float up = thin > 0. ? max(1., thin/pow(max(dot(e, wt), 1e-9), ${M.thin.g.toFixed(3)})) : 1.;      // one faint cloud stands in for several: stronger, and spread out
+      float f = foc*H*.5/d, s = max(${M.SZ0}*exp2(b.w*${M.SZR.toFixed(3)}), smin)*(smin > 0. ? 1. : .8)*f*pow(up, .5), st = sqrt(s*s + .14), sz = min(ceil(5.2*st) + 1., 400.); gl_PointSize = sz; k = sz*sz/(2.*st*st);
+      float n = textureLod(oi, w.xy/13.2000 + .5, 0.).r; col = (e.x*cO + e.y*cR + e.z*(cS + n*n*8.*cN)) * up * gain * f*f/(6.2832*st*st) * smoothstep(.02,.3,d);
+      if (dsteps > 0) col *= exp(-tau(w, cam, fract(float(gl_VertexID)*.618034))*red);
+    }`, `in vec3 col; flat in float k; out vec4 o; void main(){ vec2 c = gl_PointCoord - .5; o = vec4(col*exp(-dot(c,c)*k), 1.); }`);
+  const star = prog(`layout(location=0) in vec3 a; layout(location=1) in vec3 b; uniform mat3 R; uniform vec3 T, cam; uniform float dist, foc, asp, H, gain, sky, dpr; uniform mat3 tint; ${dust} out vec3 col; flat out float k;
+    void main(){
+      vec3 q; float d; if (sky > .5) { q = R*a; d = -q.z; } else { q = R*(a - T); d = dist - q.z; } gl_PointSize = 1.; col = vec3(0.); k = 1.;
+      if (d <= 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      gl_Position = vec4(q.x*foc/asp, q.y*foc, 0., d); float f = foc*H*.5, s = .62*dpr*.75, sz = ceil(6.*s) + 1.; gl_PointSize = sz; k = sz*sz/(2.*s*s);
+      col = tint*b * gain * f*f/(6.2832*s*s) * exp(-(sky > 1.5 || dsteps == 0 ? 0. : tau(sky > .5 ? cam + a*60. : a, cam, .5))*red);
+    }`, `in vec3 col; flat in float k; out vec4 o; void main(){ vec2 c = gl_PointCoord - .5; o = vec4(col*exp(-dot(c,c)*k), 1.); }`);
+  const march = prog(full, `in vec2 uv; uniform mat3 R; uniform vec3 T, cam, cG; uniform float dist, foc, asp, gain, gm, dm, vx, seed; uniform int steps; uniform sampler3D vol; out vec4 o;
+    void main(){
+      vec2 p = uv*2. - 1.; vec3 d = normalize(vec3(p.x*asp/foc, p.y/foc, -1.)) * R;
+      vec3 iv = 1./d, t0 = (-${HBs} - cam)*iv, t1 = (${HBs} - cam)*iv, l = min(t0,t1), h = max(t0,t1); float s = max(max(max(l.x,l.y),l.z), 0.), e = min(min(h.x,h.y),h.z); o = vec4(0.); if (e <= s) return;
+      float ds = (e - s)/float(steps), j = fract(52.9829189*fract(dot(gl_FragCoord.xy + seed*5.588, vec2(.06711056,.00583715)))); vec3 sum = vec3(0.), tr = vec3(1.);
+      for (int i = 0; i < steps; i++) { vec2 v = textureLod(vol, (cam + d*(s + (float(i)+j)*ds))/${(2 * M.HB).toFixed(4)} + .5, 0.).rg; vec3 a = exp(-v.g*v.g*dm*ds/vx*vec3(.88,1.,1.27)); sum += tr*v.r*v.r*v.r; tr *= a; }
+      o = vec4(sum*gm*ds/(vx*vx*vx)*cG*gain, 1.); }`);
+  const down = prog(full, `in vec2 uv; uniform sampler2D t; uniform vec2 px; out vec4 o; void main(){ vec3 c = texture(t, uv).rgb*4.; for (int i = 0; i < 4; i++) { vec2 e = vec2(i&1, i>>1)*2. - 1.; c += texture(t, uv + e*px).rgb*2.; c += texture(t, uv + e*px*2.).rgb; } o = vec4(c/16., 1.); }`);
+  const add = prog(full, `in vec2 uv; uniform sampler2D t; uniform vec2 px; uniform float w; out vec4 o; void main(){ vec3 c = texture(t, uv).rgb*4.; for (int i = 0; i < 4; i++) { vec2 e = vec2(i&1, i>>1)*2. - 1.; c += texture(t, uv + e*px).rgb; c += texture(t, uv + (i < 2 ? vec2(e.x,0.) : vec2(0.,e.x))*px*1.5).rgb*2.; } o = vec4(c/16.*w, 1.); }`);
+  const tone = prog(full, `in vec2 uv; uniform sampler2D t, g, tiny, low; uniform float k, glare, wide, soft, sat, each, dark, sharp, stage; uniform vec3 fs, fb, fg; uniform mat3 fm; out vec4 o; float K;
+    const mat3 S = mat3(3.2406,-.9689,.0557, -1.5372,1.8758,-.2040, -.4986,.0415,1.0570), P = mat3(2.4935,-.8295,.0358, -.9314,1.7627,-.0762, -.4027,.0236,.9569), Z = mat3(.4124,.2126,.0193, .3576,.7152,.1192, .1805,.0722,.9505);
+    vec3 shot(vec2 p){
+      vec3 X = (texture(t, p).rgb*(1. - glare) + texture(g, p).rgb*glare)*K, v;
+      if (each > .5) {                                                                           // Hubble colours: every colour has its own soft darkest level and curve, matched to the photo
+        vec3 r = max(S*X, 0.)*fg; r = r*r/(r + fb)*fs; vec3 z = log(r + sqrt(r*r + 1.))/log(fs*4. + sqrt(fs*fs*16. + 1.)); z = z/pow(1. + pow(z, vec3(6.)), vec3(1./6.)); z = clamp(fm*z, 0., 1.); v = wide > .5 ? clamp(P*(Z*z), 0., 1.) : z;
+      } else {
+        vec3 c = (wide > .5 ? P : S)*X; float Y = X.y, m = min(min(c.r,c.g),c.b); if (m < 0.) c = Y + (c - Y)*(Y/(Y - m + 1e-9));      // bring colours no screen can show to the nearest one it can
+        float L = max(max(c.r,c.g),c.b), D = L*L/(L + dark), q = log(D*soft + sqrt(D*D*soft*soft + 1.))/log(soft*4. + sqrt(soft*soft*16. + 1.)); q = q/pow(1. + pow(q, 6.), 1./6.);      // film-like curve: bright parts keep their shape
+        vec3 h = L > 0. ? max(c/L, 0.) : vec3(0.); h = mix(h, vec3(1.), .8*smoothstep(1.5, 16., L)); h = pow(h, vec3(sat)); v = h*q;
+      }
+      return mix(v*12.92, 1.055*pow(max(v, 1e-6), vec3(1./2.4)) - .055, step(.0031308, v));
+    }
+    void main(){
+      float a = 0.; for (int i = 0; i < 9; i++) a += textureLod(tiny, vec2(float(i%3), float(i/3))*.3 + .2, 0.).y; K = k*pow(min(1., .42/(a/9.*k + 1e-6)), .7);
+      vec3 v = shot(uv); if (stage < .5) { v += sharp*(v - texture(low, uv).rgb);                 // local contrast, as in published photos
+      float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453) + fract(sin(dot(gl_FragCoord.xy, vec2(39.346,11.135)))*24634.6345) - 1.; v += n/255.; } o = vec4(v, 1.); }`);
+  const smear = prog(full, `in vec2 uv; uniform sampler2D t; uniform vec2 d; uniform float sg; out vec4 o; void main(){ vec3 c = vec3(0.); float w = 0.; for (int i = -9; i <= 9; i++) { float x = float(i)*sg/3.5, e = exp(-.5*x*x/sg/sg); c += e*texture(t, uv + d*x).rgb; w += e; } o = vec4(c/w, 1.); }`);
+
+  // ---------- data
+  const files = new Map(), sets = {}, queue = []; let busy = 0, vol = null, oi = null, skyN = 0, fieldN = 0, skyV, fieldV;
+  M.sets.forEach(s => { const S = sets[s.kind + s.level] = { at: new Map(), files: s.files }; s.files.forEach(f => { f.state = 0; files.set(f.name, f); f.blocks.forEach(b => S.at.set(b[0], { f, off: b[1], n: b[2], t: b[3] })); }); });
+  const blocks = [...sets.gas4.at.keys()].map(k => { const n = M.NB, lo = [k % n, (k / n | 0) % n, k / n / n | 0].map(i => i * M.BL - (M.LO || M.HB)); return { k, lo }; });
+  // opened as a file on the computer: script files beside the page.  On the web: the same data, packed, with a few tries for each file
+  const WEB = location.protocol !== "file:" ? "https://crab-nebula.leon-hesthaug.workers.dev/996484df28/" : ""; let got = 0;
+  async function fetched(n) {
+    for (let i = 0; ; i++) try {
+      const a = await fetch(WEB + n + ".bin", { signal: AbortSignal.timeout(120000) }); if (!a.ok) throw new Error(a.status); const c = new Uint8Array(await new Response(a.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+      if (!sets[n.slice(0, -3)]) return c; const m = c.length / 10, o = new Uint8Array(c.length); for (let k = 0; k < 10; k++) for (let q = 0, x = k * m, y = k; q < m; q++, x++, y += 10) o[y] = c[x]; return o;      // columns back to rows
+    } catch (e) { if (i > 4) throw e; await new Promise(r => setTimeout(r, 600 * 2 ** i)); }
+  }
+  function told() { if (!WEB) return; const all = 4 + M.sets.reduce((a, q) => a + (LIGHT && q.level < 3 ? 0 : q.files.length), 0), p = Math.min(99, Math.floor(100 * got / all)), l = $("load"); l.hidden = !ready() || !(busy + queue.length); l.textContent = "Loading the finest detail, " + p + "%"; }
+  async function bytes(s) { if (typeof s !== "string") return s;  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); return new Uint8Array(await (await fetch("data:application/octet-stream;base64," + s)).arrayBuffer()); }
+  function ask(name, first) { const f = files.get(name) || { name, state: 0 }; if (f.state) return; f.state = 1; files.set(name, f); first ? queue.unshift(name) : queue.push(name); pump(); }
+  function pump() { while (busy < (WEB ? 5 : 1) && queue.length) { busy++; const n = queue.shift(); if (WEB) { fetched(n).then(d => window.CRAB_ON(n, d)).catch(() => { busy--; files.get(n).state = 3; fail("Could not load everything. Check the connection and reload."); }); continue; } const s = document.createElement("script"); s.src = "data/" + n + ".js"; s.onerror = () => { busy--; files.get(n).state = 3; fail("A data file is missing: " + n); }; document.head.appendChild(s); s.onload = () => s.remove(); } }
+  window.CRAB_ON = async (name, b64) => {
+    const raw = await bytes(b64); b64 = null; const f = files.get(name);
+    if (name === "oi") {                                        // neutral oxygen per sulphur light, for every place on the sky as seen from Earth
+      oi = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, oi); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, 1024, 1024); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 1024, gl.RED, gl.UNSIGNED_BYTE, raw);
+      for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    } else if (name === "vol") {
+      vol = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, vol); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RG8, 256, 256, 256); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 256, 256, 256, gl.RG, gl.UNSIGNED_BYTE, raw);
+      for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, a, b);
+    } else if (name === "stars" || name === "field") {
+      const sky = name === "stars", q = sky ? new Int16Array(raw.buffer, 0, raw.length >> 1) : new Float32Array(raw.buffer, 0, raw.length >> 2), w = sky ? 6 : 4, n = q.length / w, o = new Float32Array(n * 6 + 6), lg = C.bb[0].map(Math.log);
+      for (let i = 0; i < n; i++) {
+        const T = Math.log(sky ? (q[i * 6 + 4] & 65535) : q[i * 4 + 3]), m = sky ? q[i * 6 + 3] / 1000 : q[i * 4 + 2]; let j = 0; while (j < 6 && lg[j + 1] < T) j++; const e = Math.max(0, Math.min(1, (T - lg[j]) / (lg[j + 1] - lg[j]))), Y = C.camera.Y0 * Math.pow(10, -.4 * m) / D / D * 1e20;
+        if (sky) for (let a = 0; a < 3; a++) o[i * 6 + a] = q[i * 6 + a] / 32000; else { o[i * 6] = q[i * 4]; o[i * 6 + 1] = q[i * 4 + 1]; o[i * 6 + 2] = 0; }
+        const c = toX([0, 1, 2].map(a => Y * (C.camera.bb[j][a] * (1 - e) + C.camera.bb[j + 1][a] * e))); for (let a = 0; a < 3; a++) o[i * 6 + 3 + a] = c[a];
+      }
+      let N = n; if (sky) { const Y = C.camera.Y0 * Math.pow(10, -.4 * (16.6 - 1.61)) / D / D * 1e20 * D * D; o.set([M.pulsar[0], M.pulsar[1], M.pulsar[2], .95 * Y, Y, 1.35 * Y], n * 6); }
+      const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); } gl.bindVertexArray(null);
+      if (sky) { skyV = v; skyN = N; } else { fieldV = v; fieldN = N; }
+    } else {
+      const n = raw.length / 10, o = new Uint8Array(n * 12);                      // graphics chips want 4-byte steps
+      for (let i = 0, a = 0, b = 0; i < n; i++, a += 10, b += 12) { o[b] = raw[a]; o[b + 1] = raw[a + 1]; o[b + 2] = raw[a + 2]; o[b + 3] = raw[a + 3]; o[b + 4] = raw[a + 4]; o[b + 5] = raw[a + 5]; o[b + 8] = raw[a + 7]; o[b + 9] = raw[a + 8]; o[b + 10] = raw[a + 9]; o[b + 11] = raw[a + 6]; }
+      f.vao = gl.createVertexArray(); f.buf = gl.createBuffer(); f.used = tick; gl.bindVertexArray(f.vao); gl.bindBuffer(gl.ARRAY_BUFFER, f.buf); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 4, gl.UNSIGNED_SHORT, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 12, 8); gl.bindVertexArray(null);
+    }
+    f.state = 2; busy--; got++; pump(); told(); if (ready()) { $("msg").textContent = ""; if (!intro) { intro = true; } } soon();
+  };
+  let due = 0; function soon() { if (!ready()) return; if (!stats.rest || !(queue.length + busy)) return kick(true); if (!due) due = setTimeout(() => { due = 0; kick(true); }, 1500); }      // while files come in, redraw now and then, not after every one
+  const done = n => sets[n].files.every(f => f.state === 2), ready = () => vol && oi && done("gas4") && done("glow4");
+  let intro = false;
+
+  // ---------- camera.  zoom = distance that sets the framing; far = how many times further away the camera really stands (1 = there, about 380 = Earth)
+  const V = { earth: { yaw: 0, pitch: 0, zoom: 20.5, far: D / 20.5, x: 0, y: 1.2, z: 0 } }, cam = Object.assign({}, V.earth), foc0 = 1 / Math.tan(21 * Math.PI / 180); let expo = 0, look = "hubble", spin = false, anim = null, W = 0, H = 0, dpr = 1;
+  function rot() {                                               // right, up and towards-the-eye, stored column by column
+    const a = Math.cos(cam.yaw), b = Math.sin(cam.yaw), c = Math.cos(cam.pitch), d = Math.sin(cam.pitch); return [a, d * b, -c * b, 0, c, d, b, -d * a, c * a];
+  }
+  function view() { const R = rot(), dist = cam.zoom * cam.far, foc = foc0 * cam.far; return { R, dist, foc, T: [cam.x, cam.y, cam.z], pos: [cam.x + R[2] * dist, cam.y + R[5] * dist, cam.z + R[8] * dist] }; }
+  const tn = { glare: .05, sat: 1 }, film = { camera: [-1.4, 1.6, .02, .25], gas: [-.35, .9, .1, .3], eye: [-1.4, 1.6, .02, .25], hubble: [.15, 1, 0, .2] }, HUB = { soft: [0.1941, 148.4, 1.829], black: [0.3114, 0.2868, 54.6], gain: [2.199, 0.1425, 3.635], mix: [1, -0.0395, -0.32, 0.1295, 1, 0.03865, 0.007018, 0.05898, 1] }, GAIN = 2e-10;      // brings the numbers into a comfortable range; "Brightness" works on top of it
+
+  // ---------- targets
+  function target(w, h, lin) { const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h); const m = lin ? gl.LINEAR : gl.NEAREST; for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, m], [gl.TEXTURE_MAG_FILTER, m], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; }
+  const kill = o => { gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); }; let show, acc, half, third, quick, lowX, lowV, lowB, TH = 0, mips = []; const none = gl.createVertexArray();
+  let rough = false; const qs = () => rough && dpr > 1.25 ? .6 : 1, resize = r => { if (rough === r) return; rough = r; kill(quick); quick = target(Math.round(W * qs()), Math.round(H * qs()), true); };
+  function size() {
+    dpr = Math.min(devicePixelRatio || 1, 2); const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr); if (w === W && h === H) return; if (show) [show, acc, half, third, quick, lowX, lowV, lowB, ...mips].forEach(kill);
+    W = cv.width = w; H = cv.height = h; show = target(w, h, true); acc = target(w, h, true); half = target(w + 1 >> 1, h + 1 >> 1, true); third = target(Math.ceil(w / 3), Math.ceil(h / 3), true); quick = target(Math.round(w * qs()), Math.round(h * qs()), true); [lowX, lowV, lowB] = [0, 0, 0].map(() => target(Math.max(2, w >> 2), Math.max(2, h >> 2), true)); mips = []; for (let i = 1, a = w, b = h; i <= 7; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); mips.push(target(a, b, true)); }
+  }
+  function into(t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.f : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); }
+  const bind = (n, t) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); };
+  const adding = v => { if (v) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); };
+
+  // ---------- what to draw
+  const thr = [.0105, .021, .05], LIGHT = location.hash === "#light" || (location.hash !== "#full" && ((matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) || !!(navigator.connection || {}).saveData))      /* phones: merged clouds only, 30 MB instead of 235 */, KEEP = 260e6; let bias = 1.5, share = 1, whole = false, mean = 16, budget = 9, act = 0, tick = 0;      // budget: milliseconds of clouds for one picture, corrected by how it really goes
+  function plan(v, b, rest) {                                    // for every block of space: skip it, or pick the level that matches the screen
+    const L = [], ty = 1 / v.foc, tx = ty * W / H, r = M.BL * .87; let n = 0, ms = 0;
+    for (const B of blocks) {
+      const p = B.lo.map((q, i) => q + M.BL / 2 - v.T[i]), R = v.R, q = [0, 1, 2].map(i => R[i] * p[0] + R[3 + i] * p[1] + R[6 + i] * p[2]), d = v.dist - q[2];
+      if (d < -r || Math.abs(q[0]) > Math.max(d, 0) * tx + r * Math.hypot(1, tx) || Math.abs(q[1]) > Math.max(d, 0) * ty + r * Math.hypot(1, ty)) continue;
+      const near = Math.max(v.dist > 100 ? d : d - r, .15), px = 2 * ty * near / H * b, want = LIGHT ? (px < thr[1] ? 3 : 4) : px < thr[0] ? 0 : px < thr[1] ? 2 : px < thr[2] ? 3 : 4;
+      for (const kind of ["gas", "glow"]) {
+        let l = want, e = null; for (; l <= 4; l = l ? l + 1 : 2) { e = sets[kind + l].at.get(B.k); if (!e) break; if (e.f.state === 2) { e.f.used = tick; break; } if (rest && intro) ask(e.f.name, l > 0); e = null; }
+        if (e) { const a = 1 + Math.min(60, Math.pow((kind === "gas" ? .0022 : .009) / (2 * ty * Math.max(d, .3) / H), 2) * .8); L.push({ e, lo: B.lo, kind, s: M.LV[l] * .47, cost: e.n * a }); n += e.n; ms += e.n * 1e-6 * Math.min(3.2, 1.3 + .12 * Math.max(d, 0) * ty * foc0); }
+      }
+    }
+    return { L, n, ms };
+  }
+  function common(P, v, steps) {
+    const u = P.u; gl.useProgram(P.p); gl.uniformMatrix3fv(u.R, false, v.R); gl.uniform3fv(u.T, v.T); gl.uniform1f(u.dist, v.dist); gl.uniform1f(u.foc, v.foc); gl.uniform1f(u.asp, W / H); gl.uniform1f(u.H, TH); gl.uniform1f(u.gain, GAIN); gl.uniform3fv(u.cam, v.pos);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, vol); gl.uniform1i(u.vol, 2); gl.uniform1f(u.dm, M.dm); gl.uniform1f(u.vx, M.vx); if (u.dsteps) gl.uniform1i(u.dsteps, steps); if (u.oi) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, oi); gl.uniform1i(u.oi, 5); }
+  }
+  const toX = c => [.4125 * c[0] + .3576 * c[1] + .1804 * c[2], .2126 * c[0] + .7152 * c[1] + .0722 * c[2], .0193 * c[0] + .1192 * c[1] + .9505 * c[2]], toRGB = X => [3.2406 * X[0] - 1.5372 * X[1] - .4986 * X[2], -.9689 * X[0] + 1.8758 * X[1] + .0415 * X[2], .0557 * X[0] - .2040 * X[1] + 1.0570 * X[2]], hide = {};
+  // Hubble's three filters: ionised oxygen (mostly red), sulphur (mostly green), neutral oxygen N (mostly blue); the mix is measured from the published photo by scripts/full/hubfit5.py
+  const hubble = { O: [25.71, 0.1198, 0.003243], R: [0, 0, 0], S: [4.206, 27.84, 6.124], N: [0.008872, 2.373, 13.42], G: [660, 1435, 4276] }, starlight = [1655, 1435, 2572];
+  const eye = { O: C.O, R: C.R, S: C.S, G: C.G }, looks = { hubble, camera: Object.fromEntries(["O", "R", "S", "G"].map(k => [k, C.camera[k]])), eye: Object.fromEntries(["O", "R", "S", "G"].map(k => [k, toRGB(eye[k])])), gas: Object.fromEntries(["O", "R", "S", "G"].map(k => [k, C.camera[k].map(v => v * (k === "G" ? .18 : 2.2))])) };
+  // starlight in Hubble's filters: near white, a little of each star's own colour is left
+  const same3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], thru = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => { const c = toRGB(e), g = C.camera.G, a = c[1] / g[1], b = c[0] / g[0], m = (a + b) / 2; return toX([(a + 2 * m) / 3 * starlight[0], (b + 2 * m) / 3 * starlight[1], (b + 2 * m) / 3 * starlight[2]]); }).flat();
+  let ink = {}, inkKey = "";
+  function inks() {                                             // light of each kind, in the chosen way of seeing
+    if (look === inkKey) return; inkKey = look; for (const k of ["O", "R", "S", "G", "N"]) ink[k] = toX(looks[look][k] || [0, 0, 0]);
+  }
+  const earthy = () => Math.max(0, Math.min(1, Math.log(cam.far) / 4 - .25));
+  // share: how many of the clouds are drawn.  They are sorted so that the first ones are a fair picture of the whole block; the faint ones among them are lifted, so the light stays the same
+  const lift = (t, q) => { const Q = M.thin.q; if (q >= Q[0]) return t[0] * (1 - q) / (1 - Q[0]); let i = 0; while (i < Q.length - 2 && Q[i + 1] > q) i++; return t[i] * Math.pow(t[i + 1] / t[i], Math.log(q / Q[i]) / Math.log(Q[i + 1] / Q[i])); };
+  function clouds(v, L, a, b, steps, share) {
+    common(pts, v, steps); const u = pts.u; let k = "", low = 0; gl.uniform1f(u.thin, 0);
+    for (let i = a; i < b; i++) {
+      const d = L[i]; if (hide[d.kind]) continue;
+      if (d.kind !== k) { k = d.kind; const g = k === "glow"; gl.uniform3fv(u.wt, g ? [1, 0, 0] : M.thin.w); gl.uniform3fv(u.cO, g ? ink.G : ink.O); gl.uniform3fv(u.cR, g ? [0, 0, 0] : ink.R); gl.uniform3fv(u.cS, g ? [0, 0, 0] : ink.S); gl.uniform3fv(u.cN, g ? [0, 0, 0] : ink.N); }
+      gl.uniform3fv(u.lo, d.lo); gl.uniform1f(u.smin, d.s);                    // merged clouds must overlap, or the merging grid shows
+      gl.bindVertexArray(d.e.f.vao); const part = share < 1 && d.e.t, t = part ? lift(d.e.t, share) : 0; if (t !== low) gl.uniform1f(u.thin, low = t); gl.drawArrays(gl.POINTS, d.e.off, part ? Math.ceil(d.e.n * share) : d.e.n);
+    }
+  }
+  function back(v, to, small, steps, seed) {                     // smooth glow and stars
+    inks(); adding(false); if (!hide.glow) { common(march, v); into(small); gl.uniform3fv(march.u.cG, ink.G); gl.uniform1f(march.u.gm, M.gm * 1e20); gl.uniform1i(march.u.steps, steps); gl.uniform1f(march.u.seed, seed || 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    into(to); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); adding(true);
+    if (!hide.glow) { gl.useProgram(add.p); bind(0, small.t); gl.uniform1i(add.u.t, 0); gl.uniform2f(add.u.px, .7 / small.w, .7 / small.h); gl.uniform1f(add.u.w, 1); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (hide.stars) return; const e = earthy(); common(star, v, 10); gl.uniform1f(star.u.dpr, dpr * TH / H); gl.uniformMatrix3fv(star.u.tint, false, look === "hubble" ? thru : same3);
+    if (skyN) { gl.bindVertexArray(skyV); if (e < 1) { gl.uniform1f(star.u.sky, 1); gl.uniform1f(star.u.gain, GAIN * (1 - e)); gl.drawArrays(gl.POINTS, 0, skyN); } gl.uniform1f(star.u.sky, 0); gl.uniform1f(star.u.gain, GAIN / v.dist / v.dist); gl.drawArrays(gl.POINTS, skyN, 1); }
+    if (fieldN && e > 0) { gl.bindVertexArray(fieldV); gl.uniform1f(star.u.sky, 0); gl.uniform1i(star.u.dsteps, 0); gl.uniform1f(star.u.gain, GAIN * e); gl.drawArrays(gl.POINTS, 0, fieldN); }
+  }
+  function present(src) {
+    const draw = () => gl.drawArrays(gl.TRIANGLES, 0, 3), shrink = (a, b) => { into(b); bind(0, a.t); gl.uniform2f(down.u.px, .75 / b.w, .75 / b.h); draw(); }, U = tone.u, F = film[look]; src = src || show;
+    adding(false); gl.bindVertexArray(none); gl.useProgram(down.p); gl.uniform1i(down.u.t, 0); let s = src; for (const m of mips) { shrink(s, m); s = m; } shrink(mips[0], lowX);
+    gl.useProgram(add.p); gl.uniform1i(add.u.t, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.CONSTANT_COLOR); gl.blendColor(.45, .45, .45, 1);
+    for (let i = mips.length - 1; i > 0; i--) { into(mips[i - 1]); bind(0, mips[i].t); gl.uniform2f(add.u.px, 1 / mips[i].w, 1 / mips[i].h); gl.uniform1f(add.u.w, .55); draw(); }
+    adding(false); gl.useProgram(tone.p); const tiny = mips[mips.length - 1].t; [["t", 0], ["g", 1], ["tiny", 3], ["low", 4]].forEach(([n, i]) => gl.uniform1i(U[n], i));
+    gl.uniform1f(U.k, Math.pow(2, expo + F[0])); gl.uniform1f(U.glare, tn.glare); gl.uniform1f(U.soft, F[1]); gl.uniform1f(U.dark, F[2]); gl.uniform1f(U.sharp, F[3]); gl.uniform1f(U.sat, tn.sat); gl.uniform1f(U.wide, p3 ? 1 : 0); gl.uniform1f(U.each, look === "hubble" ? 1 : 0); gl.uniform3fv(U.fs, HUB.soft); gl.uniform3fv(U.fb, HUB.black); gl.uniform3fv(U.fg, HUB.gain); gl.uniformMatrix3fv(U.fm, true, HUB.mix);
+    into(lowV); bind(0, lowX.t); bind(1, mips[0].t); bind(3, tiny); bind(4, tiny); gl.uniform1f(U.stage, 1); draw();                                       // the same picture, small ...
+    gl.useProgram(smear.p); gl.uniform1i(smear.u.t, 0); const sg = Math.max(1, H / 154 / 4); gl.uniform1f(smear.u.sg, sg); into(lowB); bind(0, lowV.t); gl.uniform2f(smear.u.d, 1 / lowV.w, 0); draw(); into(lowV); bind(0, lowB.t); gl.uniform2f(smear.u.d, 0, 1 / lowV.h); draw();      // ... and blurred
+    gl.useProgram(tone.p); into(null); bind(0, src.t); bind(4, lowV.t); gl.uniform1f(U.stage, 0); draw();
+    const go_ = Math.hypot(...fl.v), show_ = fl.on ? go_ > .01 || performance.now() - fl.told < 1600 : true, px = foc0 * innerHeight / 2 / cam.zoom; let u = 1; while (u * px > 220) u /= 10; while (u * px < 22) u *= 10;
+    $("bar").style.opacity = show_ ? "" : 0; $("barline").style.display = fl.on ? "none" : ""; $("barline").style.width = (u * px).toFixed(1) + "px";
+    if (show_) $("bartext").textContent = fl.on ? +Math.max(go_, go_ > .01 ? 0 : pace()).toPrecision(2) + " light years a second" : +u.toFixed(4) + (u === 1 ? " light year" : " light years");
+  }
+
+  function tidy() {                                              // forget the finest blocks that haven't been on screen lately
+    const L = sets.gas0.files.filter(f => f.state === 2).sort((a, b) => a.used - b.used); let m = L.reduce((a, f) => a + f.n * 12, 0);
+    for (const f of L) { if (m <= KEEP || f.used >= tick) break; gl.deleteVertexArray(f.vao); gl.deleteBuffer(f.buf); f.vao = f.buf = null; f.state = 0; m -= f.n * 12; }
+  }
+
+  // ---------- loop: quick pictures while something moves, then one full picture built over a few frames, then rest
+  let run = false, moving = 0, job = null, last = 0, stats = {};
+  function frame(t) {
+    if (spin && !anim && !P.size && t - last < 30) { requestAnimationFrame(frame); return; } const dt = t - last; last = t; if (document.hidden) { run = false; return; } size();
+    if (anim) { const k = Math.min(1, (t - anim.t) / anim.ms), e = k * k * k * (k * (6 * k - 15) + 10); for (const a in anim.to) { const p = anim.from[a], q = anim.to[a]; cam[a] = a === "zoom" ? p * Math.pow(q / p, e) : a === "far" ? 1 / (1 / p + (1 / q - 1 / p) * e) : p + (q - p) * e; } moving = t; if (k >= 1) anim = null; }
+    if (spin) { cam.yaw += Math.min(dt, 60) * .00012; moving = t; }
+    if (!ready()) { run = false; return; } if (step(Math.min(dt, 60))) moving = t;
+    const active = t - moving < 90;
+    if (active) {
+      job = null; const v = view(); let p = plan(v, 1, false); whole = p.ms < budget * (whole ? 1.15 : .95);
+      if (whole) bias = 1.5; else { p = plan(v, bias, false); for (let i = 0; i < 20 && budget / p.ms < .14 && bias < 12; i++) p = plan(v, bias *= 1.1, false); if (bias > 1.5 && budget / p.ms > .3) bias = Math.max(1.5, bias / 1.03); }      // far too many clouds: take merged ones for the far parts
+      const want = Math.min(1, budget / p.ms); share = whole ? 1 : want < share ? Math.max(want, share * .8) : Math.min(want, share * 1.05); if (!act) share = want;      // the share glides, so the picture never jumps
+      if (++act > 8 && dt < 60 && !(spin && !anim)) { mean += (dt - mean) * .1; if (mean > 19) budget = Math.max(1.5, budget * .985); else if (mean < 17.4) budget = Math.min(12, budget * 1.004); resize(rough ? budget < 4 : budget < 2); }
+      TH = quick.h; back(v, quick, third, 72); clouds(v, p.L, 0, p.L.length, 5, share); present(quick);
+       stats.move = p.n; stats.share = share; stats.dt = dt; stats.size = quick.w / W;
+    } else {
+      act = 0; if (!job) { tick++; const v = view(), p = plan(v, 1, true); tidy(); job = { v, L: p.L, i: -1, n: p.n, t }; }
+      const J = job; TH = H; if (J.i < 0) { back(J.v, acc, half, 260); J.i = 0; }
+      else { let c = 0, i = J.i; while (i < J.L.length && c < 3e6) c += J.L[i++].cost; into(acc); adding(true); clouds(J.v, J.L, J.i, i, 10); J.i = i; }
+      if (J.i >= J.L.length) { [show, acc] = [acc, show]; job = null; stats.rest = J.n; stats.ms = t - J.t; present(); if (again) again = false; else { run = false; document.documentElement.dataset.rest = queue.length + busy ? "loading" : "done"; return; } }
+    }
+    requestAnimationFrame(frame);
+  }
+  let again = false;
+  function kick(soft) { if (!soft) { moving = performance.now(); job = null; } else if (run) { again = true; return; } delete document.documentElement.dataset.rest; if (!run) { run = true; last = performance.now(); requestAnimationFrame(frame); } }
+
+  // ---------- controls
+  // One rule: what you grab stays under the cursor.  From outside that turns the nebula about its middle, inside it turns your head.  Scrolling travels towards the pointer and on through, from the Earth view too.
+  const XYZ = ["x", "y", "z"], calm = matchMedia("(prefers-reduced-motion: reduce)"), lim = (v, a, b) => Math.max(a, Math.min(b, v)), keys = new Set(), down_ = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
+  const fl = { on: false, lock: false, v: [0, 0, 0], yaw: 0, pitch: 0, wheel: 0, at: [0, 0], gear: 1, told: -1e4, free: false, spin: [0, 0], trail: [] }, CLOSE = 1.2, IN = 6.3, FRONT = 4;      // yaw, pitch, wheel: movement asked for by keys and wheel, not yet carried out.  IN: closer to the middle than this is inside.  FRONT: how far in front of the middle the gas you grab lies
+  const eyeAt = () => { const R = rot(), d = cam.zoom * cam.far; return XYZ.map((a, i) => cam[a] + R[i * 3 + 2] * d); };
+  const place = (p, zoom) => { const R = rot(); cam.zoom = zoom; XYZ.forEach((a, i) => cam[a] = p[i] - R[i * 3 + 2] * zoom); };
+  const wish = () => [down_("KeyD") - down_("KeyA"), down_("KeyE", "Space") - down_("KeyQ", "KeyC"), down_("KeyS", "back") - down_("KeyW", "ahead")];
+  const pace = () => { const r = cam.far > 1 ? 18 : Math.hypot(...eyeAt()); return (.5 + .36 * Math.max(0, r - 5)) * fl.gear * (down_("ShiftLeft", "ShiftRight") ? 3.5 : 1); };      // slower among the threads, faster far out
+  function grip() {                                              // turn the nebula, or look around?
+    if (cam.far > 1) { fl.on = false; return; }
+    const p = eyeAt(), R = rot(), ahead = p[0] * R[2] + p[1] * R[5] + p[2] * R[8], r = Math.hypot(...p), off = Math.sqrt(Math.max(0, r * r - ahead * ahead));
+    fl.on = fl.lock || fl.free || wish().some(Boolean) || !(r > IN && ahead > 0 && off < ahead * .6); place(p, fl.on ? CLOSE : Math.max(CLOSE, ahead));
+  }
+  function turn(a, b) {
+    const R = rot(), p = fl.on && cam.far === 1 ? eyeAt() : null, q = [0, 1, 2].map(j => cam.x * R[j] + cam.y * R[3 + j] + cam.z * R[6 + j]); cam.yaw += a; cam.pitch = lim(cam.pitch + b, -1.56, 1.56);
+    if (p) place(p, cam.zoom); else { const N = rot(); XYZ.forEach((k, i) => cam[k] = N[i * 3] * q[0] + N[i * 3 + 1] * q[1] + N[i * 3 + 2] * q[2]); }      // from outside: always about the nebula's own middle, wherever that is on the screen
+  }
+  function hold(x0, y0, x1, y1) {                                // how far to turn so that what was at the first point is now at the second
+    const f = 1 / (foc0 * innerHeight / 2), c = 1 / Math.max(.4, Math.cos(cam.pitch)), X = innerWidth / 2, Y = innerHeight / 2;
+    if (fl.on && cam.far === 1) return [(Math.atan((x0 - X) * f) - Math.atan((x1 - X) * f)) * c, Math.atan((y0 - Y) * f) - Math.atan((y1 - Y) * f)];
+    const k = (Math.hypot(...eyeAt()) - FRONT) / (FRONT * cam.far) * f; return [(x1 - x0) * k * c, (y1 - y0) * k];
+  }
+  function nearer(a) {                                           // from Earth's telescope view to really being there, a little with every movement, so nothing jumps
+    if (cam.far === 1) return; cam.far = 1 / (1 - (1 - 1 / cam.far) * Math.exp(-a)); if (cam.far < 1.012) { const p = eyeAt(), z = cam.zoom * cam.far; cam.far = 1; place(p, z); }
+  }
+  function glide(a) {                                            // a > 0: closer
+    if (cam.far > 1) { const z = lim(cam.zoom * Math.exp(-a), .25, 45), s = cam.zoom - z, R = rot(), u = fl.at[0] * s, w = fl.at[1] * s; if (a < 0) cam.far = Math.max(1, cam.far * cam.zoom / z); cam.zoom = z; XYZ.forEach((k, i) => cam[k] = lim(cam[k] + R[i * 3] * u + R[i * 3 + 1] * w, -11, 11)); if (a > 0) nearer(a * 6); return; }
+    const R = rot(), p = eyeAt(), d = Math.hypot(...p), s = lim(a, -.5, .5) * Math.max(2.2, .5 * d + .5 * Math.max(0, d - 5)), z = cam.zoom - s, q = p.map((v, i) => v + s * (R[i * 3] * fl.at[0] + R[i * 3 + 1] * fl.at[1] - R[i * 3 + 2])); if (Math.hypot(...q) > 45 && s < 0) { fl.wheel = 0; return; }
+    if (!fl.on && z < CLOSE) fl.on = true; place(q, fl.on ? CLOSE : z);
+  }
+  function step(dt) {                                            // one moment of movement; true while anything still moves
+    const w = wish(), any = w.some(Boolean), side = down_("ArrowRight") - down_("ArrowLeft"), tilt = down_("ArrowDown") - down_("ArrowUp"); let live = any;
+    if (side || tilt) { fl.yaw += side * dt * .0011; fl.pitch += tilt * dt * .0008; }
+    if (Math.abs(fl.yaw) + Math.abs(fl.pitch) > 3e-5) { const k = 1 - Math.exp(-dt / 55), a = fl.yaw * k, b = fl.pitch * k; fl.yaw -= a; fl.pitch -= b; turn(a, b); live = true; } else fl.yaw = fl.pitch = 0;
+    if (!P.size && Math.hypot(...fl.spin) > .01) { turn(fl.spin[0] * dt / 1000, fl.spin[1] * dt / 1000); const k = Math.exp(-dt / 160); fl.spin = fl.spin.map(v => v * k); live = true; } else if (!P.size) fl.spin = [0, 0];      // let go while moving: it coasts a moment
+    if (Math.abs(fl.wheel) > 2e-4) { const a = fl.wheel * (1 - Math.exp(-dt / 80)); fl.wheel -= a; glide(a); live = true; } else fl.wheel = 0;
+    if ((any || fl.free) && !fl.on && cam.far === 1) grip();
+    const R = rot(), n = Math.hypot(...w) || 1, sp = any ? pace() / n : 0, k = 1 - Math.exp(-dt / (any ? 200 : 260)); let m = 0;
+    fl.v = fl.v.map((v, i) => { const x = v + ((R[i * 3] * w[0] + R[i * 3 + 1] * w[1] + R[i * 3 + 2] * w[2]) * sp - v) * k; m = Math.max(m, Math.abs(x)); return x; });
+    if (m > .004) { XYZ.forEach((a, i) => cam[a] += fl.v[i] * dt / 1000); live = true; if (cam.far === 1) { const p = eyeAt(), r = Math.hypot(...p); if (r > 45) place(p.map(v => v * 45 / r), cam.zoom); } } else fl.v = [0, 0, 0];
+    return live;
+  }
+  const halt = () => { fl.free = false; fl.v = [0, 0, 0]; fl.spin = [0, 0]; fl.yaw = fl.pitch = fl.wheel = 0; };
+  function setSpin(v) { spin = v; $("spin").setAttribute("aria-pressed", v); if (v) { halt(); fl.on = false; go({ far: 1, zoom: Math.max(16, Math.min(30, cam.zoom)), x: 0, y: .4, z: 0, pitch: lim(cam.pitch, -.5, .5) }, 1800, true); } kick(); }
+  function go(to, ms, keep) { if (!keep) { spin = false; $("spin").setAttribute("aria-pressed", false); } to = Object.assign({}, to); if ("yaw" in to) { const q = 2 * Math.PI; to.yaw = cam.yaw + ((to.yaw - cam.yaw) % q + q * 1.5) % q - Math.PI; } const from = {}; for (const a in to) from[a] = cam[a]; anim = { t: performance.now(), ms: matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : ms || 2200, from, to }; kick(); }
+  document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { halt(); fl.on = false; go(V[b.dataset.view]); });
+  $("spin").onclick = () => setSpin(!spin);
+  const about = { hubble: "Painted like Hubble's famous photo: orange and blue are oxygen, green is sulphur, and the blue in the middle is the glow.", camera: "No filter. The pale glow drowns much of the gas, as in an ordinary photo.", eye: "Colours as your eye would see them. It hardly notices the deep red of hydrogen, so green oxygen wins.", gas: "Green-blue is oxygen, red is hydrogen, nitrogen and sulphur." };
+  function colour(g) { look = g; document.querySelectorAll("[data-look]").forEach(b => b.setAttribute("aria-pressed", b.dataset.look === g)); $("info").textContent = about[g]; kick(); }
+  document.querySelectorAll("[data-look]").forEach(b => b.onclick = () => colour(b.dataset.look));
+  // ---------- the screen: menu, information, and hiding all of it
+  const open_ = (b, p, v) => { p = $(p); p.hidden = !v; $(b).setAttribute("aria-expanded", v); };
+  $("menu").onclick = () => open_("menu", "panel", $("panel").hidden); $("what").onclick = () => open_("what", "real", $("real").hidden);
+  let armed = false, idle_ = 0; const corner = e => e.clientX < 150 && e.clientY > innerHeight - 150;
+  function bare(v) { document.body.classList.toggle("bare", v); document.body.classList.remove("idle"); armed = false; if (v) { open_("menu", "panel", false); open_("what", "real", false); $("hint").className = ""; document.activeElement.blur(); } }
+  $("bare").onclick = () => bare(true);
+  addEventListener("pointermove", e => { const B = document.body.classList; if (!B.contains("bare")) return; if (!fl.lock) { if (!corner(e)) armed = true; else if (armed) return bare(false); } B.remove("idle"); clearTimeout(idle_); idle_ = setTimeout(() => B.add("idle"), 2000); });
+  addEventListener("pointerdown", e => { if (e.pointerType === "touch" && corner(e) && document.body.classList.contains("bare")) bare(false); });
+  let hintT = 0; function hint(t) { $("hint").textContent = t; $("hint").className = "on"; clearTimeout(hintT); hintT = setTimeout(() => $("hint").className = "", 5000); }
+  const P = new Map(); let pinch = 0; const near = () => { if (cam.far > 1 && !(anim && "far" in anim.to)) go({ far: 1 }, 700, true); };
+  function move(dx, dy) { const k = 2 * (fl.on ? 3 : cam.zoom) / foc0 / innerHeight, R = rot(); XYZ.forEach((a, i) => cam[a] = lim(cam[a] - (R[i * 3] * dx - R[i * 3 + 1] * dy) * k, -45, 45)); }
+  const quit = () => { if (anim && !("far" in anim.to && Object.keys(anim.to).length === 1)) { anim = null; nearer(0); } if (spin) { spin = false; $("spin").setAttribute("aria-pressed", false); } };
+  const aim = e => fl.at = [(e.clientX - innerWidth / 2) / (innerHeight / 2) / foc0, -(e.clientY - innerHeight / 2) / (innerHeight / 2) / foc0];
+  $("fly").onclick = () => { open_("menu", "panel", false); $("fly").blur(); quit(); near(); fl.free = true; grip(); let p; try { p = cv.requestPointerLock(); } catch (e) {} const drag_ = () => hint("W A S D to fly, drag to look around."); if (p && p.catch) p.catch(drag_); hint(matchMedia("(pointer: coarse)").matches ? "Drag to look around, pinch to fly." : "W A S D to fly, the mouse steers, scroll sets the speed. Esc to stop."); kick(); };
+  document.addEventListener("pointerlockchange", () => { fl.lock = document.pointerLockElement === cv; keys.delete("ahead"); keys.delete("back"); if (fl.lock) grip(); else fl.free = false; kick(); });
+  cv.onpointerdown = e => { open_("menu", "panel", false); quit(); if (fl.lock) { keys.add(e.button === 2 ? "back" : "ahead"); near(); return kick(); } cv.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || (e.shiftKey && !wish().some(Boolean))]); pinch = 0; fl.spin = [0, 0]; fl.trail = []; fl.yaw = fl.pitch = 0; if (P.size === 1) grip(); };
+  cv.onpointermove = e => {
+    if (fl.lock) { if (cam.far > 1) near(); else turn(lim(e.movementX, -150, 150) * .002, lim(e.movementY, -150, 150) * .002); return kick(); }
+    const p = P.get(e.pointerId); if (!p) return; const x0 = p[0], y0 = p[1], dx = e.clientX - x0, dy = e.clientY - y0; p[0] = e.clientX; p[1] = e.clientY;
+    if (P.size === 1) { if (p[2]) move(dx, dy); else if (dx || dy) { const [a, b] = hold(x0, y0, p[0], p[1]); turn(a, b); nearer(6 * Math.hypot(a, b)); fl.trail.push([performance.now(), a, b]); if (fl.trail.length > 12) fl.trail.shift(); } }
+    else { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { fl.at = [0, 0]; fl.wheel += Math.log(d / pinch) * 1.3; } pinch = d; move(dx / 2, dy / 2); } kick(); };
+  cv.onpointerup = cv.onpointercancel = e => { if (fl.lock) { keys.delete(e.button === 2 ? "back" : "ahead"); return; } if (P.size === 1 && P.has(e.pointerId) && !calm.matches) { const t = performance.now(), L = fl.trail.filter(q => t - q[0] < 90); if (L.length > 1 && t - L[L.length - 1][0] < 45) fl.spin = [1, 2].map(i => lim(L.reduce((m, q) => m + q[i], 0) / Math.max(30, t - L[0][0]) * 1000, -2, 2)); } P.delete(e.pointerId); pinch = 0; kick(); }; cv.oncontextmenu = e => e.preventDefault();
+  cv.addEventListener("wheel", e => { e.preventDefault(); const d = lim(e.deltaY * (e.deltaMode ? 30 : 1), -90, 90); if (fl.lock || wish().some(Boolean)) { fl.gear = lim(fl.gear * Math.exp(-d * .003), .1, 8); fl.told = performance.now(); if (!run) kick(); setTimeout(() => { if (!run) kick(true); }, 1700); return; } if (anim && "zoom" in anim.to) quit(); fl.at = [0, 0]; aim(e); fl.wheel = lim(fl.wheel - d * (e.ctrlKey ? .011 : .0034), -1.2, 1.2); kick(); }, { passive: false });
+  const FLY = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE", "KeyC", "Space"], LOOK = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+  addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.code; if (k.startsWith("Shift")) { keys.add(k); return; }
+    if (k === "KeyH" && !e.repeat) return bare(!document.body.classList.contains("bare")); if (k === "Escape") { open_("menu", "panel", false); open_("what", "real", false); return; }
+    if (e.key === "+" || e.key === "=" || e.key === "-") { fl.at = [0, 0]; fl.wheel = lim(fl.wheel + (e.key === "-" ? -.12 : .12), -1, 1); return kick(); }
+    if (!FLY.includes(k) && !LOOK.includes(k)) return; if (e.target.tagName === "BUTTON") { if (k === "Space") return; e.target.blur(); } e.preventDefault(); if (e.repeat) return; quit(); keys.add(k); near(); if (FLY.includes(k)) grip(); kick();
+  });
+  addEventListener("keyup", e => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
+  addEventListener("resize", () => kick()); document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(true); }); cv.addEventListener("webglcontextlost", e => { e.preventDefault(); location.reload(); });
+  // tools for checking the picture against real photos
+  window.crabView = { set(o) { anim = null; spin = false; halt(); fl.on = false; Object.assign(cam, o.view ? V[o.view] : {}, o.cam || {}); if ("expo" in o) expo = o.expo; if (o.look) colour(o.look); if (o.tone) Object.assign(tn, o.tone); Object.assign(hide, o.hide || {}); kick(); }, go, V, cam, fl, keys, view, eyeAt, stats, budget: () => budget, err: () => gl.getError(), idle: () => !run && ready() && !busy && !queue.length, left: () => busy + queue.length, bias: () => bias,
+    light() { const f = new Float32Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, show.f); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, f); return { W, H, f, GAIN }; } };
+  ["vol", "oi", "gas4", "glow4", "stars", "gas3", "glow3", "field", "gas2", "glow2"].filter(n => !LIGHT || n[n.length - 1] !== "2").forEach(n => sets[n] ? sets[n].files.forEach(f => ask(f.name)) : ask(n));
+})();
+</script>
+</body>
+</html>
