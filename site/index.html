@@ -67,7 +67,7 @@
   <button data-look="camera" aria-pressed="false">Plain camera</button>
   <button data-look="eye" aria-pressed="false">Your eye</button>
   <hr>
-  <a href="https://github.com/Leonhest/crab-nebula/releases/latest/download/crab-nebula-3d.zip">Download the model <small>371 MB</small></a>
+  <a href="https://github.com/Leonhest/crab-nebula/releases/latest/download/crab-nebula-3d.zip">Download model <small>371 MB</small></a>
   <button id="bare">Hide everything</button>
 </div>
 <button id="what" aria-expanded="false" aria-controls="real" aria-label="How this model was made" title="How this model was made">i</button>
@@ -184,17 +184,19 @@
   M.sets.forEach(s => { const S = sets[s.kind + s.level] = { at: new Map(), files: s.files }; s.files.forEach(f => { f.state = 0; files.set(f.name, f); f.blocks.forEach(b => S.at.set(b[0], { f, off: b[1], n: b[2], t: b[3] })); }); });
   const blocks = [...sets.gas4.at.keys()].map(k => { const n = M.NB, lo = [k % n, (k / n | 0) % n, k / n / n | 0].map(i => i * M.BL - (M.LO || M.HB)); return { k, lo }; });
   // opened as a file on the computer: script files beside the page.  On the web: the same data, packed, with a few tries for each file
-  const WEB = location.protocol !== "file:" ? "https://crab-nebula.leon-hesthaug.workers.dev/996484df28/" : ""; let got = 0;
+  const WEB = location.protocol !== "file:" ? "https://crab-nebula.leon-hesthaug.workers.dev/996484df28/" : ""; let got = 0, came = 0, need = 0;
   async function fetched(n) {
     for (let i = 0; ; i++) try {
-      const a = await fetch(WEB + n + ".bin", { signal: AbortSignal.timeout(120000) }); if (!a.ok) throw new Error(a.status); const c = new Uint8Array(await new Response(a.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+      const a = await fetch(WEB + n + ".bin", { signal: AbortSignal.timeout(120000) }); if (!a.ok) throw new Error(a.status); if (!i) need += +a.headers.get("content-length") || 0;
+      const count = new TransformStream({ transform(b, q) { came += b.byteLength; if (!ready() && need > 1e7) $("msg").textContent = "Loading… " + Math.min(99, Math.floor(100 * came / need)) + "%"; q.enqueue(b); } });
+      const c = new Uint8Array(await new Response(a.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
       if (!sets[n.slice(0, -3)]) return c; const m = c.length / 10, o = new Uint8Array(c.length); for (let k = 0; k < 10; k++) for (let q = 0, x = k * m, y = k; q < m; q++, x++, y += 10) o[y] = c[x]; return o;      // columns back to rows
     } catch (e) { if (i > 4) throw e; await new Promise(r => setTimeout(r, 600 * 2 ** i)); }
   }
   function told() { if (!WEB) return; const all = 4 + M.sets.reduce((a, q) => a + (LIGHT && q.level < 3 ? 0 : q.files.length), 0), p = Math.min(99, Math.floor(100 * got / all)), l = $("load"); l.hidden = !ready() || !(busy + queue.length); l.textContent = "Loading the finest detail, " + p + "%"; }
   async function bytes(s) { if (typeof s !== "string") return s;  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); return new Uint8Array(await (await fetch("data:application/octet-stream;base64," + s)).arrayBuffer()); }
   function ask(name, first) { const f = files.get(name) || { name, state: 0 }; if (f.state) return; f.state = 1; files.set(name, f); first ? queue.unshift(name) : queue.push(name); pump(); }
-  function pump() { while (busy < (WEB ? 5 : 1) && queue.length) { busy++; const n = queue.shift(); if (WEB) { fetched(n).then(d => window.CRAB_ON(n, d)).catch(() => { busy--; files.get(n).state = 3; fail("Could not load everything. Check the connection and reload."); }); continue; } const s = document.createElement("script"); s.src = "data/" + n + ".js"; s.onerror = () => { busy--; files.get(n).state = 3; fail("A data file is missing: " + n); }; document.head.appendChild(s); s.onload = () => s.remove(); } }
+  function pump() { while (busy < (WEB ? (ready() ? 5 : 4) : 1) && queue.length) { busy++; const n = queue.shift(); if (WEB) { fetched(n).then(d => window.CRAB_ON(n, d)).catch(() => { busy--; files.get(n).state = 3; fail("Could not load everything. Check the connection and reload."); }); continue; } const s = document.createElement("script"); s.src = "data/" + n + ".js"; s.onerror = () => { busy--; files.get(n).state = 3; fail("A data file is missing: " + n); }; document.head.appendChild(s); s.onload = () => s.remove(); } }
   window.CRAB_ON = async (name, b64) => {
     const raw = await bytes(b64); b64 = null; const f = files.get(name);
     if (name === "oi") {                                        // neutral oxygen per sulphur light, for every place on the sky as seen from Earth
@@ -226,7 +228,7 @@
   let intro = false;
 
   // ---------- camera.  zoom = distance that sets the framing; far = how many times further away the camera really stands (1 = there, about 380 = Earth)
-  const V = { earth: { yaw: 0, pitch: 0, zoom: 20.5, far: D / 20.5, x: 0, y: 1.2, z: 0 } }, cam = Object.assign({}, V.earth), foc0 = 1 / Math.tan(21 * Math.PI / 180); let expo = 0, look = "hubble", spin = false, anim = null, W = 0, H = 0, dpr = 1;
+  const V = { earth: { yaw: 0, pitch: 0, zoom: 20.5, far: D / 20.5, x: 0, y: 1.2, z: 0 } }, fit = () => { const z = 20.5 * Math.max(1, .84 * innerHeight / innerWidth); V.earth.zoom = z; V.earth.far = D / z; }, cam = (fit(), Object.assign({}, V.earth)), foc0 = 1 / Math.tan(21 * Math.PI / 180); let expo = 0, look = "hubble", spin = false, anim = null, W = 0, H = 0, dpr = 1;
   function rot() {                                               // right, up and towards-the-eye, stored column by column
     const a = Math.cos(cam.yaw), b = Math.sin(cam.yaw), c = Math.cos(cam.pitch), d = Math.sin(cam.pitch); return [a, d * b, -c * b, 0, c, d, b, -d * a, c * a];
   }
@@ -421,7 +423,7 @@
     if (!FLY.includes(k) && !LOOK.includes(k)) return; if (e.target.tagName === "BUTTON") { if (k === "Space") return; e.target.blur(); } e.preventDefault(); if (e.repeat) return; quit(); keys.add(k); near(); if (FLY.includes(k)) grip(); kick();
   });
   addEventListener("keyup", e => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-  addEventListener("resize", () => kick()); document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(true); }); cv.addEventListener("webglcontextlost", e => { e.preventDefault(); location.reload(); });
+  addEventListener("resize", () => { fit(); kick(); }); document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(true); }); cv.addEventListener("webglcontextlost", e => { e.preventDefault(); location.reload(); });
   // tools for checking the picture against real photos
   window.crabView = { set(o) { anim = null; spin = false; halt(); fl.on = false; Object.assign(cam, o.view ? V[o.view] : {}, o.cam || {}); if ("expo" in o) expo = o.expo; if (o.look) colour(o.look); if (o.tone) Object.assign(tn, o.tone); Object.assign(hide, o.hide || {}); kick(); }, go, V, cam, fl, keys, view, eyeAt, stats, budget: () => budget, err: () => gl.getError(), idle: () => !run && ready() && !busy && !queue.length, left: () => busy + queue.length, bias: () => bias,
     light() { const f = new Float32Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, show.f); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, f); return { W, H, f, GAIN }; } };
