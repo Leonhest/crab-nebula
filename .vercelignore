@@ -6,3 +6,4 @@
 /pictures
 /site/data/*
 !/site/data/meta.js
+.env*
