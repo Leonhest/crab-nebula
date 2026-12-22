@@ -46,7 +46,7 @@
     git clone https://github.com/Leonhest/crab-nebula && cd crab-nebula
     python3 -m http.server 8000 -d site        # http://localhost:8000
 
-One HTML file with WebGL 2, no framework and no build step. The data (235 MB) is fetched from the web. Phones get merged clouds, 30 MB in all; `#light` and `#full` at the end of the address choose for yourself.
+One HTML file with WebGL 2, no framework and no build step. The data (80 MB, packed by `tools/web.py`) is fetched from the web. Phones get merged clouds, 16 MB in all; `#light` and `#full` at the end of the address choose for yourself.
 
 While something moves, the page draws only as many clouds as the graphics chip has time for. `order.py` sorts the clouds so that the first part of every block is a fair picture of all of it (priority sampling), and the faint clouds that are left stand in for the ones left out, so the light stays the same.
 

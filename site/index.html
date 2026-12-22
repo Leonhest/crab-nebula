@@ -184,16 +184,65 @@
   M.sets.forEach(s => { const S = sets[s.kind + s.level] = { at: new Map(), files: s.files }; s.files.forEach(f => { f.state = 0; files.set(f.name, f); f.blocks.forEach(b => S.at.set(b[0], { f, off: b[1], n: b[2], t: b[3] })); }); });
   const blocks = [...sets.gas4.at.keys()].map(k => { const n = M.NB, lo = [k % n, (k / n | 0) % n, k / n / n | 0].map(i => i * M.BL - (M.LO || M.HB)); return { k, lo }; });
   // opened as a file on the computer: script files beside the page.  On the web: the same data, packed, with a few tries for each file
-  const WEB = location.protocol !== "file:" ? "https://crab-nebula.leon-hesthaug.workers.dev/996484df28/" : ""; let got = 0, came = 0, need = 0;
-  async function fetched(n) {
-    for (let i = 0; ; i++) try {
-      const a = await fetch(WEB + n + ".bin", { signal: AbortSignal.timeout(120000) }); if (!a.ok) throw new Error(a.status); if (!i) need += +a.headers.get("content-length") || 0;
-      const count = new TransformStream({ transform(b, q) { came += b.byteLength; if (!ready() && need > 1e7) $("msg").textContent = "Loading… " + Math.min(99, Math.floor(100 * came / need)) + "%"; q.enqueue(b); } });
-      const c = new Uint8Array(await new Response(a.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-      if (!sets[n.slice(0, -3)]) return c; const m = c.length / 10, o = new Uint8Array(c.length); for (let k = 0; k < 10; k++) for (let q = 0, x = k * m, y = k; q < m; q++, x++, y += 10) o[y] = c[x]; return o;      // columns back to rows
-    } catch (e) { if (i > 4) throw e; await new Promise(r => setTimeout(r, 600 * 2 ** i)); }
+  const WEB = location.protocol !== "file:" ? "https://crab-nebula.leon-hesthaug.workers.dev/2edd7dcbb0/" : ""; let got = 0, came = 0, need = 0;
+  // runs beside the page, so nothing stutters: fetches a file, unpacks it (tools/web.py packs) and puts the clouds in an order where the first ones are always a fair picture of the block
+  function beside() {
+    const L10 = new Uint32Array(32768); for (let c = 0; c < 32768; c++) for (let i = 0; i < 5; i++) for (let a = 0; a < 3; a++) if (c >> (3 * i + a) & 1) L10[c] |= 1 << (10 * a + i);
+    function clouds(u, m) {
+      const hl = new DataView(u.buffer).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(u.subarray(4, 4 + hl))), C = h.c, J = m.blocks.length, sum = h.n.map(q => q.reduce((a, b) => a + b, 0)), all = sum.reduce((a, b) => a + b, 0), lut = Float64Array.from({ length: 256 }, (_, i) => i ? 10 ** ((i - 1) / 254 * m.range) : 0);
+      let at = 4 + hl, sy = at, bit = 0; at += all; const cols = C.map((c, k) => c[3].map(([j, how]) => { const o = at; at += sum[k]; return { j, how, o }; })); const B0 = at;
+      const need = k => { let v = 0; while (k > 0) { const b = B0 + (bit >> 3), f = 8 - (bit & 7), t = Math.min(f, k); v = v * (1 << t) + (u[b] >> (f - t) & ((1 << t) - 1)); bit += t; k -= t; } return v; };
+      const take = k => { if (k > 24) { const a = need(k - 24); return a * 16777216 + take(24); } if (!k) return 0; const b = B0 + bit / 8 | 0, v = ((u[b] << 24 | u[b + 1] << 16 | u[b + 2] << 8 | u[b + 3]) << (bit & 7)) >>> 0; bit += k; return (k <= 25 ? v >>> (32 - k) : 0); };
+      // the bits lie class by class, so each class is read through all its blocks first
+      const rec = new Uint32Array(all * 3), start = []; let w = 0;
+      for (let k = 0; k < C.length; k++) {
+        const [, size, B, ] = C[k], A = Math.min(B, 10), e = B - A, up = 16 - B, half = 1 << up >> 1, mk = (1 << e) - 1, V = cols[k], last = [0, 0, 0, 0], v = [0, 0, 0, size < 0 ? 0 : size]; start.push([]); let i = 0;
+        for (let b = 0; b < J; b++) {
+          start[k].push(w); let c = 0;
+          for (let n = h.n[k][b]; n > 0; n--, i++, w++) {
+            const l = u[sy++]; c += (1 << l) - 1 + take(l); const lo = e ? take(3 * e) : 0, q = L10[c & 32767] | L10[c >>> 15] << 5, x = ((q & 1023) << e | lo & mk) << up | half, y = ((q >>> 10 & 1023) << e | lo >> e & mk) << up | half, z = ((q >>> 20 & 1023) << e | lo >> 2 * e & mk) << up | half;
+            for (let g = 0; g < V.length; g++) { const f = V[g]; let t = u[f.o + i]; if (f.how & 1) t = last[g] = last[g] + t & 255; if (f.how > 1) t = t + v[V[0].j] & 255; v[f.j] = t; }
+            rec[w * 3] = x | y << 16; rec[w * 3 + 1] = z; rec[w * 3 + 2] = v[0] | v[1] << 8 | v[2] << 16 | v[3] << 24;
+          }
+        }
+      }
+      // a fair order: strong clouds tend to come early, chance decides the rest.  Clouds without light are left at the end
+      const out = new Uint32Array(m.blocks.reduce((a, b) => a + b[1], 0) * 3), NB = 8192, first = new Uint32Array(NB + 1), W = m.w; let x = 1234567 + m.seed * 7919 | 0;
+      for (let b = 0; b < J; b++) {
+        let n = 0; for (let k = 0; k < C.length; k++) n += h.n[k][b]; const key = new Uint16Array(n); first.fill(0); let i = 0;
+        for (let k = 0; k < C.length; k++) for (let a = start[k][b] * 3 + 2, z = a + h.n[k][b] * 3; a < z; a += 3) {
+          const r = rec[a], l = lut[r & 255] * W[0] + lut[r >>> 8 & 255] * W[1] + lut[r >>> 16 & 255] * W[2]; x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+          const q = Math.max(0, Math.min(NB - 1, (44 - m.g * Math.log2(l) + Math.log2((x >>> 0) / 4294967296 + 1e-10)) * 170 | 0)); key[i++] = q; first[q + 1]++;
+        }
+        for (let q = 0; q < NB; q++) first[q + 1] += first[q]; i = 0;
+        for (let k = 0; k < C.length; k++) for (let a = start[k][b] * 3, z = a + h.n[k][b] * 3; a < z; a += 3) { const o = (m.blocks[b][0] + first[key[i++]]++) * 3; out[o] = rec[a]; out[o + 1] = rec[a + 1]; out[o + 2] = rec[a + 2]; }
+      }
+      return new Uint8Array(out.buffer);
+    }
+    function volume(u) {                                         // glow: difference from the mean of three neighbours; dust as it is
+      const N = 256, M = N * N, S = M * N, g = new Uint8Array(S), o = new Uint8Array(S * 2);
+      for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const s = (z ? g[i - M] : 0) + (y ? g[i - N] : 0) + (x ? g[i - 1] : 0); o[2 * i] = g[i] = u[i] + ((s * 2 + 3) / 6 | 0) & 255; o[2 * i + 1] = u[S + i]; }
+      return o;
+    }
+    self.unpack = { clouds, volume };
+    self.onmessage = async e => {
+      const m = e.data;
+      for (let i = 0; ; i++) try {
+        const a = await fetch(m.url, { signal: AbortSignal.timeout(120000) }); if (!a.ok) throw new Error(a.status); if (!i) postMessage({ need: +a.headers.get("content-length") || 0 });
+        const count = new TransformStream({ transform(b, q) { postMessage({ came: b.byteLength }); q.enqueue(b); } }), u = new Uint8Array(await new Response(a.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        const o = m.blocks ? clouds(u, m) : m.vol ? volume(u) : u; return postMessage({ raw: o }, [o.buffer]);
+      } catch (x) { if (i > 4) return postMessage({ error: String(x) }); await new Promise(r => setTimeout(r, 600 * 2 ** i)); }
+    };
   }
-  function told() { if (!WEB) return; const all = 4 + M.sets.reduce((a, q) => a + (LIGHT && q.level < 3 ? 0 : q.files.length), 0), p = Math.min(99, Math.floor(100 * got / all)), l = $("load"); l.hidden = !ready() || !(busy + queue.length); l.textContent = "Loading the finest detail, " + p + "%"; }
+  const hands = []; let code = "";
+  function fetched(n) {
+    if (!code) code = URL.createObjectURL(new Blob(["(" + beside + ")()"], { type: "text/javascript" })); const h = hands.pop() || new Worker(code), f = files.get(n), glow = n.startsWith("glow");
+    return new Promise((ok, no) => {
+      h.onmessage = e => { const d = e.data; if (d.need) need += d.need; else if (d.came) { came += d.came; if (!ready() && need > 3e6) $("msg").textContent = "Loading… " + Math.min(99, Math.floor(100 * came / need)) + "%"; } else if (d.raw || d.error) { hands.push(h); d.raw ? ok(d.raw) : no(new Error(d.error)); } }; h.onerror = e => no(e);
+      h.postMessage({ url: WEB + n + ".bin", vol: n === "vol", blocks: f.blocks && f.blocks.map(b => [b[1], b[2]]), seed: [...n].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7), w: glow ? [1, 0, 0] : M.thin.w, g: M.thin.g, range: M.FR });
+    });
+  }
+  function told() { if (!WEB) return; const all = 4 + M.sets.reduce((a, q) => a + (q.files.some(f => f.state) ? q.files.length : 0), 0), p = Math.min(99, Math.floor(100 * got / all)), l = $("load"); l.hidden = !ready() || !(busy + queue.length); l.textContent = "Loading the finest detail, " + p + "%"; }
   async function bytes(s) { if (typeof s !== "string") return s;  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); return new Uint8Array(await (await fetch("data:application/octet-stream;base64," + s)).arrayBuffer()); }
   function ask(name, first) { const f = files.get(name) || { name, state: 0 }; if (f.state) return; f.state = 1; files.set(name, f); first ? queue.unshift(name) : queue.push(name); pump(); }
   function pump() { while (busy < (WEB ? (ready() ? 5 : 4) : 1) && queue.length) { busy++; const n = queue.shift(); if (WEB) { fetched(n).then(d => window.CRAB_ON(n, d)).catch(() => { busy--; files.get(n).state = 3; fail("Could not load everything. Check the connection and reload."); }); continue; } const s = document.createElement("script"); s.src = "data/" + n + ".js"; s.onerror = () => { busy--; files.get(n).state = 3; fail("A data file is missing: " + n); }; document.head.appendChild(s); s.onload = () => s.remove(); } }
@@ -216,8 +265,8 @@
       const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); } gl.bindVertexArray(null);
       if (sky) { skyV = v; skyN = N; } else { fieldV = v; fieldN = N; }
     } else {
-      const n = raw.length / 10, o = new Uint8Array(n * 12);                      // graphics chips want 4-byte steps
-      for (let i = 0, a = 0, b = 0; i < n; i++, a += 10, b += 12) { o[b] = raw[a]; o[b + 1] = raw[a + 1]; o[b + 2] = raw[a + 2]; o[b + 3] = raw[a + 3]; o[b + 4] = raw[a + 4]; o[b + 5] = raw[a + 5]; o[b + 8] = raw[a + 7]; o[b + 9] = raw[a + 8]; o[b + 10] = raw[a + 9]; o[b + 11] = raw[a + 6]; }
+      const n = raw.length / (WEB ? 12 : 10), o = WEB ? raw : new Uint8Array(n * 12);                      // graphics chips want 4-byte steps
+      if (!WEB) for (let i = 0, a = 0, b = 0; i < n; i++, a += 10, b += 12) { o[b] = raw[a]; o[b + 1] = raw[a + 1]; o[b + 2] = raw[a + 2]; o[b + 3] = raw[a + 3]; o[b + 4] = raw[a + 4]; o[b + 5] = raw[a + 5]; o[b + 8] = raw[a + 7]; o[b + 9] = raw[a + 8]; o[b + 10] = raw[a + 9]; o[b + 11] = raw[a + 6]; }
       f.vao = gl.createVertexArray(); f.buf = gl.createBuffer(); f.used = tick; gl.bindVertexArray(f.vao); gl.bindBuffer(gl.ARRAY_BUFFER, f.buf); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 4, gl.UNSIGNED_SHORT, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 12, 8); gl.bindVertexArray(null);
     }
@@ -248,7 +297,8 @@
   const adding = v => { if (v) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); } else gl.disable(gl.BLEND); };
 
   // ---------- what to draw
-  const thr = [.0105, .021, .05], LIGHT = location.hash === "#light" || (location.hash !== "#full" && ((matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) || !!(navigator.connection || {}).saveData))      /* phones: merged clouds only, 30 MB instead of 235 */, KEEP = 260e6; let bias = 1.5, share = 1, whole = false, mean = 16, budget = 9, act = 0, tick = 0;      // budget: milliseconds of clouds for one picture, corrected by how it really goes
+  const thr = [.0105, .021, .05], LIGHT = location.hash === "#light" || (location.hash !== "#full" && ((matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600) || !!(navigator.connection || {}).saveData))      /* phones: merged clouds only, 16 MB instead of 80 */, KEEP = 260e6; let bias = 1.5, share = 1, whole = false, mean = 16, budget = 9, act = 0, tick = 0;      // budget: milliseconds of clouds for one picture, corrected by how it really goes
+  const finer = (kind, k) => { const e = sets[kind + 0].at.get(k); return e && e.f.state === 2 ? e : null; };      // the finest clouds are here already: no need to fetch a level between
   function plan(v, b, rest) {                                    // for every block of space: skip it, or pick the level that matches the screen
     const L = [], ty = 1 / v.foc, tx = ty * W / H, r = M.BL * .87; let n = 0, ms = 0;
     for (const B of blocks) {
@@ -256,7 +306,8 @@
       if (d < -r || Math.abs(q[0]) > Math.max(d, 0) * tx + r * Math.hypot(1, tx) || Math.abs(q[1]) > Math.max(d, 0) * ty + r * Math.hypot(1, ty)) continue;
       const near = Math.max(v.dist > 100 ? d : d - r, .15), px = 2 * ty * near / H * b, want = LIGHT ? (px < thr[1] ? 3 : 4) : px < thr[0] ? 0 : px < thr[1] ? 2 : px < thr[2] ? 3 : 4;
       for (const kind of ["gas", "glow"]) {
-        let l = want, e = null; for (; l <= 4; l = l ? l + 1 : 2) { e = sets[kind + l].at.get(B.k); if (!e) break; if (e.f.state === 2) { e.f.used = tick; break; } if (rest && intro) ask(e.f.name, l > 0); e = null; }
+        let l = want, e = null; for (; l <= 4; l = l ? l + 1 : 2) { e = sets[kind + l].at.get(B.k); if (!e) break; if (e.f.state === 2) { e.f.used = tick; break; } if (rest && intro && !(l === 2 && want === 0) && !(finer(kind, B.k))) ask(e.f.name, l > 0); e = null; }
+        if (want && !(e && e === sets[kind + want].at.get(B.k))) { const f = finer(kind, B.k); if (f) { e = f; l = 0; e.f.used = tick; } }
         if (e) { const a = 1 + Math.min(60, Math.pow((kind === "gas" ? .0022 : .009) / (2 * ty * Math.max(d, .3) / H), 2) * .8); L.push({ e, lo: B.lo, kind, s: M.LV[l] * .47, cost: e.n * a }); n += e.n; ms += e.n * 1e-6 * Math.min(3.2, 1.3 + .12 * Math.max(d, 0) * ty * foc0); }
       }
     }
@@ -427,7 +478,7 @@
   // tools for checking the picture against real photos
   window.crabView = { set(o) { anim = null; spin = false; halt(); fl.on = false; Object.assign(cam, o.view ? V[o.view] : {}, o.cam || {}); if ("expo" in o) expo = o.expo; if (o.look) colour(o.look); if (o.tone) Object.assign(tn, o.tone); Object.assign(hide, o.hide || {}); kick(); }, go, V, cam, fl, keys, view, eyeAt, stats, budget: () => budget, err: () => gl.getError(), idle: () => !run && ready() && !busy && !queue.length, left: () => busy + queue.length, bias: () => bias,
     light() { const f = new Float32Array(W * H * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, show.f); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, f); return { W, H, f, GAIN }; } };
-  ["vol", "oi", "gas4", "glow4", "stars", "gas3", "glow3", "field", "gas2", "glow2"].filter(n => !LIGHT || n[n.length - 1] !== "2").forEach(n => sets[n] ? sets[n].files.forEach(f => ask(f.name)) : ask(n));
+  ["vol", "oi", "gas4", "glow4", "stars", "gas3", "glow3", "field"].forEach(n => sets[n] ? sets[n].files.forEach(f => ask(f.name)) : ask(n));
 })();
 </script>
 </body>
